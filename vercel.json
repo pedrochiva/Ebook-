@@ -1,0 +1,56 @@
+{
+  "rewrites": [
+    {
+      "source": "/biblioteca",
+      "destination": "/pages/biblioteca.html"
+    },
+    {
+      "source": "/minha-biblioteca",
+      "destination": "/pages/minha-biblioteca.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/pages/login.html"
+    },
+    {
+      "source": "/registo",
+      "destination": "/pages/registo.html"
+    },
+    {
+      "source": "/perfil",
+      "destination": "/pages/perfil.html"
+    },
+    {
+      "source": "/categorias",
+      "destination": "/pages/categorias.html"
+    },
+    {
+      "source": "/loja",
+      "destination": "/pages/loja.html"
+    },
+    {
+      "source": "/sobre",
+      "destination": "/pages/sobre.html"
+    },
+    {
+      "source": "/contactos",
+      "destination": "/pages/contactos.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/pages/privacidade.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/pages/termos.html"
+    },
+    {
+      "source": "/ebook/:id",
+      "destination": "/pages/ebook.html?id=:id"
+    },
+    {
+      "source": "/leitor/:id",
+      "destination": "/pages/leitor.html?id=:id"
+    }
+  ]
+}
