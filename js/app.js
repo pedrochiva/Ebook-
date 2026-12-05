@@ -33,6 +33,26 @@
     return `<article class="book-card"><a href="${bookUrl(book)}">${cover(book)}</a><div class="book-info"><small>${esc(book.category || 'Sem categoria')}</small><h3><a href="${bookUrl(book)}">${esc(book.title)}</a></h3><p>Por ${esc(book.author)}</p><div class="book-bottom"><span class="${Number(book.price)===0?'tag':''}">${money(book.price,book.currency)}</span><a href="${bookUrl(book)}">Ver →</a></div></div></article>`;
   }
   function bookUrl(book) { return `/ebook/${encodeURIComponent(book.id)}`; }
+
+  // Obtém o ID tanto de rotas amigáveis (/ebook/ID, /leitor/ID)
+  // como de páginas tradicionais com query string (?id=ID).
+  function getRouteBookId(routeName) {
+    const queryId = new URLSearchParams(location.search).get('id');
+    if (queryId) return queryId;
+
+    const segments = location.pathname.split('/').filter(Boolean);
+    const routeIndex = segments.findIndex(segment =>
+      segment.toLowerCase() === routeName.toLowerCase()
+    );
+
+    if (routeIndex < 0 || !segments[routeIndex + 1]) return null;
+
+    try {
+      return decodeURIComponent(segments[routeIndex + 1]);
+    } catch {
+      return segments[routeIndex + 1];
+    }
+  }
   function showEmpty(container, title, description) {
     container.innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>${esc(title)}</h3><p>${esc(description)}</p></div>`;
   }
@@ -95,7 +115,7 @@
   function renderDetail() {
     const detail = $('#detail');
     if (!detail) return;
-    const id = new URLSearchParams(location.search).get('id');
+    const id = getRouteBookId('ebook');
     const book = ebooks.find(item => item.id === id);
     if (!book) return showEmpty(detail,'Ebook não encontrado','Este ebook pode não existir ou ainda não estar publicado.');
     const free = Number(book.price) <= 0;
@@ -134,7 +154,7 @@
     window.ebookHubPdfReader = null;
     const reader = $('#reader');
     if (!reader) return;
-    const id = new URLSearchParams(location.search).get('id');
+    const id = getRouteBookId('leitor');
     const book = ebooks.find(item => item.id === id);
     const title = $('#reader-title');
     const message = $('#reader-message');
