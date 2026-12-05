@@ -119,13 +119,15 @@
     const book = ebooks.find(item => item.id === id);
     if (!book) return showEmpty(detail,'Ebook não encontrado','Este ebook pode não existir ou ainda não estar publicado.');
     const free = Number(book.price) <= 0;
-    const readButton = book.allowOnlineRead ? `<button class="btn" id="detail-read" type="button">Ler online</button>` : '';
-    const downloadButton = book.allowDownload ? `<button class="btn outline" id="detail-download" type="button">Descarregar</button>` : '';
-    const saveButton = free ? `<button class="btn outline" id="detail-save" type="button">Guardar na minha biblioteca</button>` : ''; 
+    const externalPaid = Number(book.price)>0;
+    const readButton = !externalPaid && book.allowOnlineRead ? `<button class="btn" id="detail-read" type="button">Ler online</button>` : '';
+    const downloadButton = !externalPaid && book.allowDownload ? `<button class="btn outline" id="detail-download" type="button">Descarregar</button>` : '';
+    const saveButton = free ? `<button class="btn outline" id="detail-save" type="button">Guardar na minha biblioteca</button>` : '';
+    const externalBuyButton = externalPaid && book.externalCheckoutUrl ? `<a class="btn" href="${esc(book.externalCheckoutUrl)}" target="_blank" rel="noopener noreferrer">Comprar${book.externalPaymentProvider ? ` na ${esc(book.externalPaymentProvider)}` : ' ebook'} ↗</a>` : ''; 
     const access = free
-      ? '<p class="notice">Ebook gratuito. A leitura e o download respeitam as permissões definidas para este título.</p>'
-      : `<p class="notice">Preço: ${money(book.price,book.currency)}. O checkout ainda não está activo; o acesso só será concedido quando existir uma compra confirmada.</p>`;
-    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><h2>${money(book.price,book.currency)}</h2>${access}<div class="actions">${readButton}${downloadButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
+      ? '<p class="notice">Ebook gratuito. A leitura e o download acontecem directamente na EbookHub.</p>'
+      : `<p class="notice">Este ebook é pago. O pagamento, a leitura e o descarregamento são realizados na plataforma externa${book.externalPaymentProvider ? ` ${esc(book.externalPaymentProvider)}` : ''}.</p>`;
+    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><h2>${money(book.price,book.currency)}</h2>${access}<div class="actions">${readButton}${downloadButton}${externalBuyButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
     const message = $('#detail-access-message');
     $('#detail-save')?.addEventListener('click', async (event) => {
       const button = event.currentTarget;
@@ -166,6 +168,12 @@
       return;
     }
     if (title) title.textContent = book.title;
+    if (Number(book.price)>0) {
+      setMessage(message, 'Este ebook é pago. Para comprar, ler e descarregar, volte à página do ebook e utilize o botão de compra externa.', 'info');
+      reader.innerHTML = '';
+      if (downloadButton) downloadButton.hidden = true;
+      return;
+    }
     if (!book.allowOnlineRead) {
       setMessage(message, 'O administrador não permitiu a leitura online deste ebook.', 'error');
       reader.innerHTML = '';
@@ -278,7 +286,7 @@
     try {
       const [categoryResult, ebookResult] = await Promise.all([
         client.from('categories').select('id,name,slug,description').order('name'),
-        client.from('ebooks').select('id,title,slug,description,cover_path,file_format,language,price,currency,status,allow_online_read,allow_download,created_at,category_id,categories(name,slug),profiles(display_name)').eq('status','published').order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})
+        client.from('ebooks').select('id,title,slug,description,cover_path,file_format,language,price,currency,status,allow_online_read,allow_download,external_checkout_url,external_payment_provider,created_at,category_id,categories(name,slug),profiles(display_name)').eq('status','published').order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})
       ]);
       if (categoryResult.error) throw new Error(`Categorias: ${categoryResult.error.message}`);
       if (ebookResult.error) throw new Error(`Ebooks: ${ebookResult.error.message}`);
@@ -290,7 +298,7 @@
           const { data } = client.storage.from('ebook-covers').getPublicUrl(row.cover_path);
           coverUrl = data?.publicUrl || '';
         }
-        return { id:row.id,title:row.title,slug:row.slug,description:row.description || '',author:row.profiles?.display_name || 'Autor EbookHub',category:category?.name || 'Sem categoria',key:category?.slug || '',price:Number(row.price || 0),currency:row.currency || 'AOA',format:row.file_format || 'PDF',language:row.language || 'pt',coverUrl,color:colors[index % colors.length],allowOnlineRead:!!row.allow_online_read,allowDownload:!!row.allow_download };
+        return { id:row.id,title:row.title,slug:row.slug,description:row.description || '',author:row.profiles?.display_name || 'Autor EbookHub',category:category?.name || 'Sem categoria',key:category?.slug || '',price:Number(row.price || 0),currency:row.currency || 'AOA',format:row.file_format || 'PDF',language:row.language || 'pt',coverUrl,color:colors[index % colors.length],allowOnlineRead:!!row.allow_online_read,allowDownload:!!row.allow_download,externalCheckoutUrl:row.external_checkout_url||'',externalPaymentProvider:row.external_payment_provider||'' };
       });
       renderCategoryOptions();
       renderBooks();
