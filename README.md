@@ -54,3 +54,7 @@ Depois de conhecer o domínio final da Vercel, adicione-o em Supabase → Authen
 ## Limites actuais
 
 A publicação do frontend não cria um sistema de checkout. Não considere registos `paid` como prova de pagamento real sem um fluxo de pagamento e confirmação por servidor/webhook devidamente configurado.
+
+
+### Correção de rotas de ebooks
+A página de detalhes e o leitor agora obtêm o identificador tanto do parâmetro `?id=` como do caminho `/ebook/ID` ou `/leitor/ID`. Isto evita a mensagem incorreta “Ebook não encontrado” quando a plataforma mantém a rota amigável sem expor o parâmetro na query string.
