@@ -10,18 +10,19 @@
   };
   const colors = ['green','gold','blue','plum','terra'];
   document.querySelectorAll('[data-year]').forEach(el => el.textContent = new Date().getFullYear());
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(error => console.debug('Service worker indisponível:', error));
   const menu = $('#menu'), nav = $('#nav');
   if (menu && nav) menu.addEventListener('click', () => nav.classList.toggle('open'));
   const readerElement = $('#reader');
   $('#minus')?.addEventListener('click', () => { if (window.ebookHubPdfReader) window.ebookHubPdfReader.zoom(-0.15); else if (readerElement) readerElement.style.fontSize = Math.max(14, parseFloat(getComputedStyle(readerElement).fontSize || '17') - 1) + 'px'; });
   $('#plus')?.addEventListener('click', () => { if (window.ebookHubPdfReader) window.ebookHubPdfReader.zoom(0.15); else if (readerElement) readerElement.style.fontSize = (parseFloat(getComputedStyle(readerElement).fontSize || '17') + 1) + 'px'; });
   const needsCatalog = Boolean($('#featured') || $('#book-list') || $('#detail') || $('#reader') || document.querySelector('[data-category-list]') || document.querySelector('[data-personal-library]'));
-  if (!needsCatalog) return;
-
   const client = window.ebookHubSupabase || (window.supabase && window.EBOOKHUB_SUPABASE_URL && window.EBOOKHUB_SUPABASE_KEY
     ? window.supabase.createClient(window.EBOOKHUB_SUPABASE_URL, window.EBOOKHUB_SUPABASE_KEY)
     : null);
   if (client) window.ebookHubSupabase = client;
+  if (client) { try { let visitorId=localStorage.getItem('ebookhub_visitor_id'); if(!visitorId){visitorId=crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}`;localStorage.setItem('ebookhub_visitor_id',visitorId);} client.from('site_visits').insert({visitor_id:visitorId,page_path:location.pathname}).then(({error})=>{if(error)console.debug('Analytics indisponível:',error.message);}); const online=client.channel('ebookhub-online-global',{config:{presence:{key:visitorId}}});online.subscribe(async status=>{if(status==='SUBSCRIBED')await online.track({visitor_id:visitorId,online_at:new Date().toISOString()});});window.addEventListener('pagehide',()=>{online.untrack();}); } catch(e) { console.debug('Analytics indisponível.',e); } }
+  if (!needsCatalog) return;
   let ebooks = [], categories = [];
 
   function cover(book) {
@@ -30,7 +31,7 @@
     return `<div class="cover ${esc(book.color || 'green')}"><small>EBOOKHUB · ${label.toUpperCase()}</small><b>${esc(book.title)}</b><small>${esc(book.author)}</small></div>`;
   }
   function card(book) {
-    return `<article class="book-card"><a href="${bookUrl(book)}">${cover(book)}</a><div class="book-info"><small>${esc(book.category || 'Sem categoria')}</small><h3><a href="${bookUrl(book)}">${esc(book.title)}</a></h3><p>Por ${esc(book.author)}</p><div class="book-bottom"><span class="${Number(book.price)===0?'tag':''}">${money(book.price,book.currency)}</span><a href="${bookUrl(book)}">Ver →</a></div></div></article>`;
+    return `<article class="book-card"><a href="${bookUrl(book)}">${cover(book)}</a><div class="book-info"><small>${esc(book.category || 'Sem categoria')}</small><h3><a href="${bookUrl(book)}">${esc(book.title)}</a></h3><p>Por ${esc(book.author)}</p><div class="book-bottom"><span class="${Number(book.price)===0?'tag':''}">${book.prices?.length?book.prices.map(p=>money(p.amount,p.currency)).join(' · '):money(book.price,book.currency)}</span><a href="${bookUrl(book)}">Ver →</a></div></div></article>`;
   }
   function bookUrl(book) { return `/ebook/${encodeURIComponent(book.id)}`; }
 
@@ -127,7 +128,7 @@
     const access = free
       ? '<p class="notice">Ebook gratuito. A leitura e o download acontecem directamente na EbookHub.</p>'
       : `<p class="notice">Este ebook é pago. O pagamento, a leitura e o descarregamento são realizados na plataforma externa${book.externalPaymentProvider ? ` ${esc(book.externalPaymentProvider)}` : ''}.</p>`;
-    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><h2>${money(book.price,book.currency)}</h2>${access}<div class="actions">${readButton}${downloadButton}${externalBuyButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
+    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><h2>${book.prices?.length?book.prices.map(p=>money(p.amount,p.currency)).join(' · '):money(book.price,book.currency)}</h2>${access}<div class="actions">${readButton}${downloadButton}${externalBuyButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
     const message = $('#detail-access-message');
     $('#detail-save')?.addEventListener('click', async (event) => {
       const button = event.currentTarget;
@@ -286,7 +287,7 @@
     try {
       const [categoryResult, ebookResult] = await Promise.all([
         client.from('categories').select('id,name,slug,description').order('name'),
-        client.from('ebooks').select('id,title,slug,description,cover_path,file_format,language,price,currency,status,allow_online_read,allow_download,external_checkout_url,external_payment_provider,created_at,category_id,categories(name,slug),profiles(display_name)').eq('status','published').order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})
+        client.from('ebooks').select('id,title,slug,description,cover_path,file_format,language,price,currency,status,allow_online_read,allow_download,external_checkout_url,external_payment_provider,created_at,category_id,categories(name,slug),profiles(display_name),ebook_prices(currency,amount,checkout_url,payment_provider)').eq('status','published').order('published_at',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false})
       ]);
       if (categoryResult.error) throw new Error(`Categorias: ${categoryResult.error.message}`);
       if (ebookResult.error) throw new Error(`Ebooks: ${ebookResult.error.message}`);
@@ -298,7 +299,7 @@
           const { data } = client.storage.from('ebook-covers').getPublicUrl(row.cover_path);
           coverUrl = data?.publicUrl || '';
         }
-        return { id:row.id,title:row.title,slug:row.slug,description:row.description || '',author:row.profiles?.display_name || 'Autor EbookHub',category:category?.name || 'Sem categoria',key:category?.slug || '',price:Number(row.price || 0),currency:row.currency || 'AOA',format:row.file_format || 'PDF',language:row.language || 'pt',coverUrl,color:colors[index % colors.length],allowOnlineRead:!!row.allow_online_read,allowDownload:!!row.allow_download,externalCheckoutUrl:row.external_checkout_url||'',externalPaymentProvider:row.external_payment_provider||'' };
+        return { id:row.id,title:row.title,slug:row.slug,description:row.description || '',author:row.profiles?.display_name || 'Autor EbookHub',category:category?.name || 'Sem categoria',key:category?.slug || '',price:Number(row.price || 0),currency:row.currency || 'AOA',format:row.file_format || 'PDF',language:row.language || 'pt',coverUrl,color:colors[index % colors.length],allowOnlineRead:!!row.allow_online_read,allowDownload:!!row.allow_download,externalCheckoutUrl:row.external_checkout_url||'',externalPaymentProvider:row.external_payment_provider||'',prices:row.ebook_prices||[] };
       });
       renderCategoryOptions();
       renderBooks();

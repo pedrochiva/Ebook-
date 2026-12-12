@@ -55,6 +55,18 @@
     {
       "source": "/leitor/:id",
       "destination": "/pages/leitor.html?id=:id"
+    },
+    {
+      "source": "/403",
+      "destination": "/errors/403.html"
+    },
+    {
+      "source": "/500",
+      "destination": "/errors/500.html"
+    },
+    {
+      "source": "/offline",
+      "destination": "/offline.html"
     }
   ]
 }
