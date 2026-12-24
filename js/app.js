@@ -30,8 +30,15 @@
     if (book.coverUrl) return `<div class="cover cover-image"><img src="${esc(book.coverUrl)}" alt="Capa de ${esc(book.title)}" loading="lazy"><small>${label}</small></div>`;
     return `<div class="cover ${esc(book.color || 'green')}"><small>EBOOKHUB · ${label.toUpperCase()}</small><b>${esc(book.title)}</b><small>${esc(book.author)}</small></div>`;
   }
+  function priceDisplay(book, compact=true) {
+    const prices=(book.prices||[]).filter(p=>Number(p.amount)>0);
+    if(!prices.length) return '<span class="tag">Grátis</span>';
+    const order=['AOA','BRL','EUR','USD','MZN']; prices.sort((a,b)=>order.indexOf(a.currency)-order.indexOf(b.currency));
+    const main=prices[0], others=prices.slice(1);
+    return `<div class="price-display ${compact?'compact':''}"><strong class="price-main">${money(main.amount,main.currency)}</strong>${others.length?`<details class="price-more"><summary>Ver outras moedas <span>(${others.length})</span></summary><div class="price-list">${others.map(p=>`<div><span>${({AOA:'Kwanza',BRL:'Real',EUR:'Euro',USD:'Dólar',MZN:'Metical'}[p.currency]||p.currency)}</span><b>${money(p.amount,p.currency)}</b></div>`).join('')}</div></details>`:''}</div>`;
+  }
   function card(book) {
-    return `<article class="book-card"><a href="${bookUrl(book)}">${cover(book)}</a><div class="book-info"><small>${esc(book.category || 'Sem categoria')}</small><h3><a href="${bookUrl(book)}">${esc(book.title)}</a></h3><p>Por ${esc(book.author)}</p><div class="book-bottom"><span class="${Number(book.price)===0?'tag':''}">${book.prices?.length?book.prices.map(p=>money(p.amount,p.currency)).join(' · '):money(book.price,book.currency)}</span><a href="${bookUrl(book)}">Ver →</a></div></div></article>`;
+    return `<article class="book-card"><a href="${bookUrl(book)}">${cover(book)}</a><div class="book-info"><small>${esc(book.category || 'Sem categoria')}</small><h3><a href="${bookUrl(book)}">${esc(book.title)}</a></h3><p>Por ${esc(book.author)}</p><div class="book-bottom">${priceDisplay(book,true)}<a href="${bookUrl(book)}">Ver →</a></div></div></article>`;
   }
   function bookUrl(book) { return `/ebook/${encodeURIComponent(book.id)}`; }
 
@@ -128,7 +135,7 @@
     const access = free
       ? '<p class="notice">Ebook gratuito. A leitura e o download acontecem directamente na EbookHub.</p>'
       : `<p class="notice">Este ebook é pago. O pagamento, a leitura e o descarregamento são realizados na plataforma externa${book.externalPaymentProvider ? ` ${esc(book.externalPaymentProvider)}` : ''}.</p>`;
-    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><h2>${book.prices?.length?book.prices.map(p=>money(p.amount,p.currency)).join(' · '):money(book.price,book.currency)}</h2>${access}<div class="actions">${readButton}${downloadButton}${externalBuyButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
+    detail.innerHTML = `<div class="detail"><div>${cover(book)}</div><div><small>${esc(book.category || 'EBOOKHUB')}</small><h1>${esc(book.title)}</h1><p>${esc(book.description || 'Sem descrição disponível.')}</p><p>Autor: ${esc(book.author)} · Formato: ${esc((book.format || 'PDF').toUpperCase())} · Idioma: ${esc(book.language || 'pt')}</p><div class="detail-price">${priceDisplay(book,false)}</div>${access}<div class="actions">${readButton}${downloadButton}${externalBuyButton}${saveButton}</div><div id="detail-access-message" class="auth-message info" role="status" aria-live="polite" hidden></div><h3>Sobre este ebook</h3><p>${esc(book.description || 'O autor ainda não adicionou uma descrição.')}</p></div></div>`;
     const message = $('#detail-access-message');
     $('#detail-save')?.addEventListener('click', async (event) => {
       const button = event.currentTarget;
